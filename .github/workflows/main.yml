@@ -1,4 +1,3 @@
-
 name: Build Chess Arena APK
 
 'on':
@@ -10,33 +9,64 @@ name: Build Chess Arena APK
 permissions:
   contents: read
 
+concurrency:
+  group: chess-arena-android-build
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
+      # 1. دریافت سورس پروژه
       - name: Checkout project
         uses: actions/checkout@v4
 
+      # 2. نصب Java 17
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. آماده‌سازی Android SDK و پذیرش مجوزها
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          packages: platform-tools
 
+      # 4. نصب ابزارهای موردنیاز پروژه
       - name: Install Android build tools
         run: |
-          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
+          sdkmanager --install \
+            "platforms;android-37" \
+            "ndk;28.2.13676358" \
+            "cmake;3.31.6"
 
+      # 5. بررسی محیط ساخت
+      - name: Verify build environment
+        run: |
+          java -version
+          sdkmanager --list_installed
+          test -f ./gradlew
+
+      # 6. کامپایل برنامه اندرویدی
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon --stacktrace assembleDebug
 
+      # 7. بررسی وجود فایل APK
+      - name: Verify APK
+        run: |
+          find . -type f -path "*/build/outputs/apk/debug/*.apk" -print
+          test -n "$(find . -type f -path "*/build/outputs/apk/debug/*.apk" -print -quit)"
+
+      # 8. بارگذاری خروجی
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -44,4 +74,3 @@ jobs:
           path: "**/build/outputs/apk/debug/*.apk"
           if-no-files-found: error
           retention-days: 7
-
