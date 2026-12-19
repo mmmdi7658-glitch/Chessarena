@@ -1,0 +1,16 @@
+.gradle/
+build/
+**/build/
+.local.properties
+.idea/
+*.iml
+.native-test-build/
+app/src/main/cpp/.cxx/
+app/src/main/cpp/obj/
+app/src/main/cpp/libs/
+app/release/
+app/debug/
+*.apk
+*.aab
+*.keystore
+*.jks
