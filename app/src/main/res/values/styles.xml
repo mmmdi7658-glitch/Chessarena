@@ -1,0 +1,19 @@
+<resources>
+
+    <style name="Theme.ChessArena" parent="android:style/Theme.Material.Light.NoActionBar">
+
+        <item name="android:fontFamily">sans</item>
+
+        <item name="android:windowLightStatusBar">false</item>
+
+        <item name="android:statusBarColor">#10151C</item>
+
+        <item name="android:navigationBarColor">#10151C</item>
+
+        <item name="android:windowLightNavigationBar">false</item>
+
+        <item name="android:colorAccent">#D3A85C</item>
+
+    </style>
+
+</resources>
