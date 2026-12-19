@@ -21,15 +21,18 @@ jobs:
     timeout-minutes: 45
 
     steps:
+      # 1. دریافت سورس پروژه
       - name: Checkout project
         uses: actions/checkout@v4
 
+      # 2. نصب Java
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. آماده‌سازی Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
@@ -37,38 +40,102 @@ jobs:
           log-accepted-android-sdk-licenses: false
           packages: platform-tools
 
+      # 4. نصب ابزارهای اندروید
       - name: Install Android build tools
         run: |
+          set -e
+
           sdkmanager --install \
             "platforms;android-37.0" \
             "ndk;28.2.13676358" \
             "cmake;3.31.6"
 
-          if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
-            ln -s "$ANDROID_HOME/platforms/android-37.0" \
-              "$ANDROID_HOME/platforms/android-37"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          if [ -z "$SDK_ROOT" ]; then
+            echo "ERROR: Android SDK path not found"
+            exit 1
           fi
 
-      - name: Verify build environment
-        run: |
-          java -version
-          test -d "$ANDROID_HOME/platforms/android-37"
-          test -d "$ANDROID_HOME/ndk/28.2.13676358"
-          test -f ./gradlew
+          if [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
+            ln -s "$SDK_ROOT/platforms/android-37.0" \
+              "$SDK_ROOT/platforms/android-37"
+          fi
 
+      # 5. بررسی و تشخیص محیط ساخت
+      - name: Verify build environment
+        shell: bash
+        run: |
+          echo "========== JAVA =========="
+          java -version
+
+          echo "========== ENVIRONMENT =========="
+          echo "ANDROID_HOME=${ANDROID_HOME:-not set}"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-not set}"
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+
+          if [ -z "$SDK_ROOT" ]; then
+            echo "ERROR: Android SDK location is missing"
+            exit 1
+          fi
+
+          echo "========== SDK PLATFORMS =========="
+          ls -la "$SDK_ROOT/platforms/" || true
+
+          echo "========== SDK PLATFORM CHECK =========="
+          if [ -d "$SDK_ROOT/platforms/android-37" ]; then
+            echo "Android SDK 37 found"
+          else
+            echo "ERROR: Android SDK 37 not found"
+            exit 1
+          fi
+
+          echo "========== NDK =========="
+          ls -la "$SDK_ROOT/ndk/" || true
+
+          if [ -d "$SDK_ROOT/ndk/28.2.13676358" ]; then
+            echo "Required NDK found"
+          else
+            echo "ERROR: Required NDK not found"
+            exit 1
+          fi
+
+          echo "========== GRADLE =========="
+          if [ -f "./gradlew" ]; then
+            echo "Gradle wrapper found"
+            ls -l ./gradlew
+          else
+            echo "ERROR: gradlew file is missing"
+            exit 1
+          fi
+
+          echo "========== ALL CHECKS PASSED =========="
+
+      # 6. ساخت APK
       - name: Build debug APK
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --stacktrace assembleDebug
 
+      # 7. بررسی خروجی APK
       - name: Verify APK
+        shell: bash
         run: |
           APK="$(find . -type f \
             -path "*/build/outputs/apk/debug/*.apk" \
             -print -quit)"
-          test -n "$APK"
-          echo "APK created: $APK"
 
+          if [ -z "$APK" ]; then
+            echo "ERROR: APK was not generated"
+            exit 1
+          fi
+
+          echo "APK successfully created:"
+          echo "$APK"
+          ls -lh "$APK"
+
+      # 8. بارگذاری APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
